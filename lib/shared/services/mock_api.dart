@@ -65,8 +65,7 @@ class MockApi {
     required Map<String, String> address,
   }) async {
     await Future<void>.delayed(const Duration(milliseconds: 480));
-    final String merged = address.values.join('|').trim();
-    if (merged.isEmpty) {
+    if (['city', 'district', 'compound'].any((key) => (address[key] ?? '').trim().isEmpty)) {
       throw Exception('社区信息不能为空');
     }
   }
@@ -76,22 +75,22 @@ class RecycleMath {
   static const Map<String, double> _countFactor = <String, double>{
     'Paper': 0.2,
     'Plastics': 0.25,
-    'Metals': 0.5,
-    'Glass': 0.45,
+    'Metals': 0.10,
+    'Glass': 0.30,
   };
 
   static const Map<String, double> _pointsPerKg = <String, double>{
-    'Paper': 8,
-    'Plastics': 10,
-    'Metals': 14,
-    'Glass': 9,
+    'Paper': 2.5,
+    'Plastics': 2,
+    'Metals': 3.5,
+    'Glass': 2,
   };
 
   static const Map<String, double> _treesPerKg = <String, double>{
-    'Paper': 0.0018,
-    'Plastics': 0.0015,
-    'Metals': 0.0021,
-    'Glass': 0.0013,
+    'Paper': 0.004,
+    'Plastics': 0.002,
+    'Metals': 0.003,
+    'Glass': 0.002,
   };
 
   static ({double points, double trees}) estimate({
@@ -100,13 +99,13 @@ class RecycleMath {
   }) {
     double points = 0;
     double trees = 0;
-    for (final MapEntry<String, double> e in kgByWaste.entries) {
-      final String waste = e.key;
-      final double kg = max(0, e.value);
+    for (final waste in {...kgByWaste.keys, ...countByWaste.keys}) {
+      final value = kgByWaste[waste] ?? 0;
+      final double kg = value.isFinite ? max(0, value) : 0;
       final int count = max(0, countByWaste[waste] ?? 0);
       final double kgEq = kg + count * (_countFactor[waste] ?? 0.2);
-      points += kgEq * (_pointsPerKg[waste] ?? 8);
-      trees += kgEq * (_treesPerKg[waste] ?? 0.001);
+      points += kgEq * (_pointsPerKg[waste] ?? 1);
+      trees += kgEq * (_treesPerKg[waste] ?? 0);
     }
     return (points: points, trees: trees);
   }

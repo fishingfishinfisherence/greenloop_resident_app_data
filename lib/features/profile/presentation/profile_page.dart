@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:greenloop_resident_app/shared/services/resident_wallet.dart';
 import 'package:greenloop_resident_app/shared/services/mock_api.dart';
 import 'package:greenloop_resident_app/shared/widgets/ui_primitives.dart';
 
@@ -19,7 +20,6 @@ class _ProfilePageState extends State<ProfilePage> {
   ];
   int _avatarIndex = 0;
 
-  final int _drops = 96;
   final double _verifiedKg = 148.2;
   final int _itemCount = 364;
 
@@ -103,7 +103,7 @@ class _ProfilePageState extends State<ProfilePage> {
           AppCard(
             child: Row(
               children: <Widget>[
-                Expanded(child: _StatTile(label: 'Drops', value: '$_drops')),
+                Expanded(child: _StatTile(label: 'Drops', value: '${WalletScope.of(context).drops}')),
                 const SizedBox(width: 8),
                 Expanded(child: _StatTile(label: 'Verified kg', value: _verifiedKg.toStringAsFixed(2))),
                 const SizedBox(width: 8),
@@ -216,6 +216,7 @@ class _ProfilePageState extends State<ProfilePage> {
     setState(() => _savingCommunity = true);
     try {
       await MockApi.saveCommunityProfile(address: address);
+      if (!mounted) return;
       setState(() {
         _communityId = _buildCommunityId(address);
       });
@@ -260,7 +261,7 @@ class _ProfilePageState extends State<ProfilePage> {
       final String csv = await rootBundle.loadString('assets/data/hk_communities.csv');
       final List<String> lines = csv.split(RegExp(r'\r?\n')).where((String l) => l.trim().isNotEmpty).toList();
       if (lines.length <= 1) {
-        return;
+        throw const FormatException('社区列表为空');
       }
 
       final List<_CommunityOption> options = <_CommunityOption>[];
@@ -312,6 +313,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _toast(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 }

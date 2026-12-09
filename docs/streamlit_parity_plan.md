@@ -1,5 +1,7 @@
 # GreenLoop Flutter Parity Plan (vs Streamlit)
 
+The April baseline below records the original design plan. The December review covers the implemented forest, shared wallet, current mock flows and the remaining integration work. [Project review](project_review.md)
+
 ## 0. Baseline Snapshot (2026-04-07)
 
 ### Already aligned

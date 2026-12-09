@@ -8,6 +8,7 @@ import 'package:greenloop_resident_app/features/forest/domain/forest_models.dart
 import 'package:greenloop_resident_app/features/forest/presentation/widgets/forest_grid.dart';
 import 'package:greenloop_resident_app/features/forest/presentation/widgets/forest_season_layer.dart';
 import 'package:greenloop_resident_app/features/forest/presentation/widgets/forest_surprises_layer.dart';
+import 'package:greenloop_resident_app/shared/services/resident_wallet.dart';
 import 'package:greenloop_resident_app/shared/animation/firework_burst_overlay.dart';
 import 'package:greenloop_resident_app/shared/widgets/glowing_progress_bar.dart';
 
@@ -43,13 +44,12 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
   ForestFilter _filter = ForestFilter.all;
 
   final int _nextStageNeed = 150;
-  int _drops = 96;
-  final int _harvestTokens = 28;
+  ResidentWallet get _wallet => WalletScope.of(context);
+  DateTime _claimDay = DateUtils.dateOnly(DateTime.now());
   int _claimedToday = 0;
   int _surpriseSeq = 0;
   bool _lowPowerMode = false;
   bool _isNight = false;
-  bool _isRecycling = false;
   int _burstTrigger = 0;
   Timer? _surpriseTimer;
 
@@ -364,10 +364,12 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
       child: Column(
         children: <Widget>[
           _actionButton(
-            icon: Icons.sync,
-            title: _isRecycling ? '回收中...' : '立即回收',
+            icon: _stage == ForestStage.mature ? Icons.eco : Icons.water_drop,
+            title: _stage == ForestStage.mature
+                ? (_wallet.hasHarvested(_activeTree!.id) ? '已收获' : '收获 1 枚代币')
+                : '浇水（8 滴）',
             filled: true,
-            onTap: _isRecycling ? null : _quickRecycle,
+            onTap: _activeTree == null || _wallet.hasHarvested(_activeTree!.id) ? null : _tendTree,
           ),
           const SizedBox(height: 8),
           _actionButton(
@@ -536,7 +538,7 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
               color: const Color(0xFFF4F5F8),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text('Harvest Token: $_harvestTokens', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            child: Text('Harvest Token: ${_wallet.tokens}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
           ),
         ],
       ),
@@ -829,38 +831,21 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
     _toast('已在槽位 ${slotIndex + 1} 种下新树');
   }
 
-  Future<void> _quickRecycle() async {
-    if (_activeTree == null) {
-      _toast('请先选择或创建一棵树');
-      return;
-    }
-    if (_drops < 8) {
-      _toast('水滴不足，先完成更多回收任务');
-      return;
-    }
-
-    setState(() {
-      _isRecycling = true;
-    });
-
-    await Future<void>.delayed(const Duration(milliseconds: 420));
-    if (!mounted) {
-      return;
-    }
-
-    setState(() {
-      _drops -= 8;
+  void _tendTree() {
+    final tree = _activeTree;
+    if (tree == null) return;
+    if (ForestEngine.isMature(tree)) {
+      if (!_wallet.harvest(tree.id)) return;
+      _toast('收获成功，已存入 1 枚代币');
+    } else {
+      if (!_wallet.water()) {
+        _toast('水滴不足');
+        return;
+      }
       _replaceSlot(_selectedSlot, ForestEngine.applyGrowth(_activeSlot, gain: 0.12));
-      _isRecycling = false;
-      _burstTrigger += 1;
-    });
-
-    await Future<void>.delayed(const Duration(milliseconds: 220));
-    if (!mounted) {
-      return;
+      _toast('已浇水');
     }
-
-    _toast('回收成功，森林成长 +12%');
+    setState(() => _burstTrigger++);
   }
 
   void _showForestDetailSheet() {
@@ -880,8 +865,8 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
               Text('当前槽位: #${_selectedSlot + 1}'),
               Text('树状态: ${_activeTree == null ? 'Empty' : ForestEngine.stageLabel(_stage)}'),
               Text('当前积分: $_currentPoints / $_nextStageNeed'),
-              Text('水滴余额: $_drops'),
-              Text('Harvest tokens: $_harvestTokens'),
+              Text('水滴余额: ${_wallet.drops}'),
+              Text('Harvest tokens: ${_wallet.tokens}'),
             ],
           ),
         );
@@ -916,7 +901,18 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
     });
   }
 
+  void _resetQuotaIfNewDay() {
+    final today = DateUtils.dateOnly(DateTime.now());
+    if (today == _claimDay) return;
+    setState(() {
+      _claimDay = today;
+      _claimedToday = 0;
+      _claimedSurpriseIds.clear();
+    });
+  }
+
   void _spawnSurprise() {
+    _resetQuotaIfNewDay();
     if (_claimedToday >= _dailySurpriseLimit || _surprises.length >= 3) {
       return;
     }
@@ -935,7 +931,8 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
   }
 
   void _claimSurprise(SurpriseItem item) {
-    if (_claimedSurpriseIds.contains(item.id)) {
+    _resetQuotaIfNewDay();
+    if (!_surprises.contains(item) || _claimedSurpriseIds.contains(item.id)) {
       return;
     }
     if (_claimedToday >= _dailySurpriseLimit) {
@@ -944,6 +941,7 @@ class _ForestPageState extends State<ForestPage> with SingleTickerProviderStateM
     }
 
     _claimedSurpriseIds.add(item.id);
+    _wallet.creditSurprise(item.rewardPoints);
     setState(() {
       _surprises.removeWhere((SurpriseItem x) => x.id == item.id);
       _claimedToday += 1;

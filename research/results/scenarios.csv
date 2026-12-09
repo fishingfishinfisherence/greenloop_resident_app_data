@@ -1,0 +1,5 @@
+﻿scenario,underserved_count,underserved_rate,delta_underserved_count_vs_baseline,delta_underserved_rate_vs_baseline,beneficiary_population,annual_cost_mhkd,unit_cost_hkd_per_reduced_building,unit_cost_hkd_per_beneficiary,cost_efficiency_reduced_buildings_per_mhkd,payback_years
+Baseline,151,0.12266450040617384,0,0.0,0.0,0.0,,,,
+Plan A (Optimized Premium Siting),106,0.08610885458976442,45,0.036555645816409424,237566.6,8.1,180000.0,34.1,5.56,0.15
+Plan B (Mobile + Incentive),128,0.10398050365556458,23,0.018683996750609264,126132.5,5.5,239130.43,43.6,4.18,0.2
+Combined (A + B),95,0.07717303005686434,56,0.045491470349309504,297898.3,12.51,223428.57,42.0,4.48,0.19

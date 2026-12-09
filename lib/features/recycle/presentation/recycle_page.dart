@@ -120,7 +120,7 @@ class _RecyclePageState extends State<RecyclePage> {
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        '风景背景下的回收登记\n填写 Kg / Count 后提交',
+                        '回收登记\n按重量或件数填写，提交后等待核实',
                         style: TextStyle(fontWeight: FontWeight.w700, height: 1.4),
                       ),
                     ),
@@ -133,7 +133,7 @@ class _RecyclePageState extends State<RecyclePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('风景背景 + 垂直卡片表单（静态还原）', style: Theme.of(context).textTheme.bodyMedium),
+                Text('同一批物品请选择重量或件数，避免重复计入', style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -339,6 +339,7 @@ class _RecyclePageState extends State<RecyclePage> {
     setState(() => _submittingDropoff = true);
     try {
       final String submissionId = await MockApi.submitDropoff(kgByWaste: kgByWaste, countByWaste: countByWaste);
+      if (!mounted) return;
       setState(() {
         _history.insert(
           0,
@@ -386,6 +387,7 @@ class _RecyclePageState extends State<RecyclePage> {
         needOnSite: _needOnSite,
         notes: _notesController.text.trim(),
       );
+      if (!mounted) return;
       setState(() {
         _history.insert(
           0,
@@ -435,7 +437,7 @@ class _RecyclePageState extends State<RecyclePage> {
 
   double _readDouble(TextEditingController? controller) {
     final double? value = double.tryParse((controller?.text ?? '').trim());
-    return value == null || value < 0 ? 0 : value;
+    return value == null || !value.isFinite || value < 0 ? 0 : value;
   }
 
   String _formatTime(DateTime dt) {

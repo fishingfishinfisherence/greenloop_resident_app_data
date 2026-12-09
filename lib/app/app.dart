@@ -1,9 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:greenloop_resident_app/shared/services/resident_wallet.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:greenloop_resident_app/shared/widgets/resident_shell.dart';
 
-class GreenLoopApp extends StatelessWidget {
+class GreenLoopApp extends StatefulWidget {
   const GreenLoopApp({super.key});
+
+  @override
+  State<GreenLoopApp> createState() => _GreenLoopAppState();
+}
+
+class _GreenLoopAppState extends State<GreenLoopApp> {
+  final ResidentWallet _wallet = ResidentWallet();
+
+  @override
+  void dispose() {
+    _wallet.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +86,7 @@ class GreenLoopApp extends StatelessWidget {
           ),
         ),
       ),
+      builder: (context, child) => WalletScope(wallet: _wallet, child: child!),
       home: const ResidentShell(),
     );
   }

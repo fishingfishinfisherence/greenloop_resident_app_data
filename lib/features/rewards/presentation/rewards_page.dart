@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:greenloop_resident_app/shared/services/resident_wallet.dart';
 import 'package:greenloop_resident_app/shared/services/mock_api.dart';
 import 'package:greenloop_resident_app/shared/widgets/ui_primitives.dart';
 
@@ -10,18 +11,9 @@ class RewardsPage extends StatefulWidget {
 }
 
 class _RewardsPageState extends State<RewardsPage> {
-  final int _drops = 96;
-  int _tokens = 28;
-  final int _points = 1280;
-
   final List<ProductItem> _products = <ProductItem>[
     ProductItem(id: 'p_bottle', name: 'Reusable Bottle 500ml', description: '轻量不锈钢款，支持社区活动积分兑换', tokenCost: 12),
     ProductItem(id: 'p_tote', name: 'Eco Tote Bag', description: '环保布袋，适合日常购物', tokenCost: 8),
-  ];
-
-  final List<LedgerEntry> _ledger = <LedgerEntry>[
-    LedgerEntry(reason: 'submission_verified_base', delta: 82, createdAt: DateTime(2026, 4, 7, 10, 24)),
-    LedgerEntry(reason: 'shop_redemption_deduct_tokens', delta: -12, createdAt: DateTime(2026, 4, 6, 20, 11)),
   ];
 
   final Map<String, TextEditingController> _qtyControllers = <String, TextEditingController>{};
@@ -45,26 +37,27 @@ class _RewardsPageState extends State<RewardsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final wallet = WalletScope.of(context);
     return AppPage(
       title: 'Rewards Station',
       children: <Widget>[
         AppCard(
           child: Row(
             children: <Widget>[
-              Expanded(child: _BalanceChip(label: 'Drops', value: '$_drops')),
+              Expanded(child: _BalanceChip(label: 'Drops', value: '${wallet.drops}')),
               const SizedBox(width: 8),
-              Expanded(child: _BalanceChip(label: 'Harvest tokens', value: '$_tokens')),
+              Expanded(child: _BalanceChip(label: 'Harvest tokens', value: '${wallet.tokens}')),
               const SizedBox(width: 8),
-              Expanded(child: _BalanceChip(label: 'Points', value: '$_points')),
+              Expanded(child: _BalanceChip(label: 'Points', value: '${wallet.points}')),
             ],
           ),
         ),
         const SectionTitle('Redeemable Items'),
         ..._products.map((ProductItem p) => _productCard(context, product: p)),
-        const SectionTitle('Points Ledger'),
+        const SectionTitle('Reward history'),
         AppCard(
           child: Column(
-            children: _ledger
+            children: wallet.entries
                 .map(
                   (LedgerEntry e) => ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -74,7 +67,7 @@ class _RewardsPageState extends State<RewardsPage> {
                     ),
                     title: Text(e.reason),
                     subtitle: Text(_formatTime(e.createdAt)),
-                    trailing: Text('${e.delta >= 0 ? '+' : ''}${e.delta}'),
+                    trailing: Text('${e.delta >= 0 ? '+' : ''}${e.delta} ${e.reason == 'forest_tree_harvest' || e.reason == 'shop_redemption_deduct_tokens' ? 'tokens' : 'points'}'),
                   ),
                 )
                 .toList(),
@@ -142,9 +135,9 @@ class _RewardsPageState extends State<RewardsPage> {
       _toast('数量必须大于 0');
       return;
     }
-    final int cost = product.tokenCost * qty;
-    if (_tokens < cost) {
-      _toast('代币不足，需要 $cost，当前 $_tokens');
+    final wallet = WalletScope.of(context);
+    if (qty > wallet.tokens ~/ product.tokenCost) {
+      _toast('代币不足，当前 ${wallet.tokens}');
       return;
     }
 
@@ -154,10 +147,11 @@ class _RewardsPageState extends State<RewardsPage> {
 
     try {
       final LedgerEntry entry = await MockApi.redeemProduct(product: product, qty: qty);
-      setState(() {
-        _tokens += entry.delta;
-        _ledger.insert(0, entry);
-      });
+      if (!mounted) return;
+      if (!wallet.applyRedemption(entry)) {
+        _toast('代币余额已变化，请调整数量');
+        return;
+      }
       _toast('兑换成功：${product.name} x$qty');
     } catch (e) {
       _toast('兑换失败：$e');
@@ -176,6 +170,7 @@ class _RewardsPageState extends State<RewardsPage> {
   }
 
   void _toast(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 }
