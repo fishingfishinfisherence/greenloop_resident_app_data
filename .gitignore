@@ -43,3 +43,8 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local SQLite demo accounts and Python bytecode
+*.sqlite
+*.sqlite-*
+__pycache__/

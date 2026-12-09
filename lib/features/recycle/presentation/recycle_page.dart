@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'review_account_page.dart';
 import 'package:greenloop_resident_app/shared/animation/firework_burst_overlay.dart';
 import 'package:greenloop_resident_app/shared/services/mock_api.dart';
 import 'package:greenloop_resident_app/shared/widgets/ui_primitives.dart';
@@ -77,12 +79,18 @@ class _RecyclePageState extends State<RecyclePage> {
     return Stack(
       children: <Widget>[
         AppPage(
-          title: 'Recycle Center',
+          title: 'Recycle Center · 演示',
           trailing: FilledButton.tonal(
             onPressed: _openHistorySheet,
             child: const Text('History'),
           ),
           children: <Widget>[
+        if (kDebugMode && defaultTargetPlatform == TargetPlatform.android)
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReviewAccountPage())),
+            icon: const Icon(Icons.usb),
+            label: const Text('连接社区审核账户（USB）'),
+          ),
         AppCard(
           child: SegmentedButton<int>(
             showSelectedIcon: false,
